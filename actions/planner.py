@@ -3,6 +3,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from actions.write_plan import WritePlan, parse_tasks, merge_tasks
+from actions.outcome_verifier import OutcomeVerifier
 from config.config import Configs
 from db.models.task_model import TaskModel, Task
 from prompts.prompt import DeepPentestPrompt
@@ -16,6 +17,7 @@ logger = build_logger()
 class Planner(BaseModel):
     current_plan: Plan = None
     init_description: str = ""
+    last_verification_confidence: float = 1.0
 
     def plan(self):
         if self.current_plan.current_task:
@@ -41,12 +43,22 @@ class Planner(BaseModel):
 
         logger.info(f"check_success: {check_success}")
 
-        if "yes" in check_success.lower():
-            task_result = self.update_task_status(self.current_plan.id, self.current_plan.current_task_sequence,
-                                                  True, True, result)
-        else:
-            task_result = self.update_task_status(self.current_plan.id, self.current_plan.current_task_sequence,
-                                                  True, False, result)
+        llm_success = "yes" in check_success.lower()
+        verification = OutcomeVerifier.verify(llm_success=llm_success, execution_result=result)
+        self.last_verification_confidence = verification.confidence
+        verified_result = (
+            f"{result}\n\n"
+            f"[verification] success={verification.is_success}, "
+            f"confidence={verification.confidence:.2f}, reason={verification.reason}"
+        )
+
+        task_result = self.update_task_status(
+            self.current_plan.id,
+            self.current_plan.current_task_sequence,
+            True,
+            verification.is_success,
+            verified_result,
+        )
 
         # 更新
         updated_response = (WritePlan(plan_chat_id=self.current_plan.plan_chat_id)

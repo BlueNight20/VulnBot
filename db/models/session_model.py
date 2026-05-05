@@ -29,6 +29,7 @@ class Session(BaseModel):
     current_role_name: str = Field(None)
     current_planner_id: str = Field(None)
     history_planner_ids: ArrayField[str] = Field(default_factory=list)
+    evidence_packet: str = Field(default="")
 
     @validator('history_planner_ids', pre=True, each_item=False)
     def parse_history_planner_ids(cls, value):

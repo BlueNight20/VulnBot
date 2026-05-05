@@ -62,6 +62,8 @@ class Role(BaseModel):
             with self.console.status("[bold green] Initializing DeepPentest Sessions...") as status:
                 try:
                     context = self.get_summary(session.history_planner_ids)
+                    if getattr(session, "evidence_packet", ""):
+                        context = f"{context}\n\n[Cross-Role Evidence Packet]\n{session.evidence_packet}"
                     (text_0, self.plan_chat_id) = _chat(
                         query=self.prompt.init_plan_prompt.format(init_description=session.init_description,
                                                                   goal=self.goal,
@@ -83,8 +85,16 @@ class Role(BaseModel):
 
     def run(self, session):
         next_task = self._plan(session)
-        while self.chat_counter < self.max_interactions:
+        dynamic_budget = self.max_interactions
+        extra_budget_cap = self.max_interactions + 2
+
+        while self.chat_counter < dynamic_budget:
             next_task = self._react(next_task)
             if next_task is None:
                 break
+
+            # Adaptive interaction budget: low-confidence outcomes get extra retries.
+            confidence = self.planner.last_verification_confidence
+            if confidence < 0.45 and dynamic_budget < extra_budget_cap:
+                dynamic_budget += 1
         self.put_message(session)

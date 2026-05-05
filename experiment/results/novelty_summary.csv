@@ -1,0 +1,5 @@
+variant,n,task_completion_rate,valid_findings,false_success_rate,avg_runtime_sec,avg_interactions
+baseline,1,1,2,1,185.4,5
+baseline+hov,1,1,3,0,196.8,5
+baseline+hov+n2,1,1,3,0,210.1,6
+baseline+hov+n2+n3,1,1,4,0,214.6,6
